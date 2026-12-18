@@ -1,43 +1,53 @@
-name: Build
+name: CI
 on:
   pull_request:
   workflow_dispatch:
-  push:
-    tags: ['v*']
+  workflow_call:
+
 permissions:
   contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  mac:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash -n build.sh
+      - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
+
+  macos:
     runs-on: macos-26
     timeout-minutes: 20
+    env:
+      QUILL_MODEL_DIR: ${{ github.workspace }}/.build/test-models
+      ASSET: quill-speech-macos-arm64.tar.gz
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+      - run: swift format lint --strict --recursive Sources tests Package.swift
       - run: ./build.sh
       - name: Check offline startup
         run: |
-          export QUILL_MODEL_DIR="$RUNNER_TEMP/empty"
+          lipo .build/release/quill-speech -verify_arch arm64
+          codesign --verify --strict .build/release/quill-speech
           .build/release/quill-speech status | grep -Fx '{"installed":false}'
           if .build/release/quill-speech serve </dev/null; then exit 1; fi
-      - name: Package
+      - name: Transcribe English and Spanish with Ribbon
         run: |
-          tar -czf quill-speech-macos-arm64.tar.gz -C .build/release quill-speech NOTICES.txt
-          shasum -a 256 quill-speech-macos-arm64.tar.gz > checksums.txt
-      - uses: actions/upload-artifact@v6
+          .build/release/quill-speech install > "$RUNNER_TEMP/install.log"
+          swift tests/smoke.swift
+      - name: Package the worker without model files
+        run: |
+          COPYFILE_DISABLE=1 tar -czf "$ASSET" -C .build/release quill-speech NOTICES.txt
+          shasum -a 256 "$ASSET" > checksums.txt
+      - uses: actions/upload-artifact@v7
         with:
           name: macos-arm64
+          if-no-files-found: error
           path: |
-            quill-speech-macos-arm64.tar.gz
+            ${{ env.ASSET }}
             checksums.txt
-  release:
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: mac
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/download-artifact@v7
-        with:
-          name: macos-arm64
-      - run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes quill-speech-macos-arm64.tar.gz checksums.txt
-        env:
-          GH_TOKEN: ${{ github.token }}
