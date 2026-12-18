@@ -9,9 +9,12 @@ fi
 if ! git -C "$dir" cat-file -e "$rev^{commit}" 2>/dev/null; then
     git -C "$dir" fetch --depth 1 https://github.com/FluidInference/FluidAudio.git "$rev"
 fi
-git -C "$dir" checkout -qf --detach "$rev"
-# Ribbon adds six tokens. FluidAudio must not reset its blank ID to Parakeet's 8192.
-git -C "$dir" apply < ribbon.patch
+# Reapplying the patch changes timestamps and forces Swift to rebuild FluidAudio.
+if ! git -C "$dir" diff --no-ext-diff --abbrev=7 "$rev" | cmp -s - ribbon.patch; then
+    git -C "$dir" checkout -qf --detach "$rev"
+    # Ribbon adds six tokens. Keep its blank ID instead of Parakeet's 8192.
+    git -C "$dir" apply < ribbon.patch
+fi
 swift build -c release --product quill-speech
 out=.build/release
 strip -x "$out/quill-speech"
