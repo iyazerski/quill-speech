@@ -14,51 +14,81 @@ concurrency:
 jobs:
   checks:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - run: for script in scripts/*.sh; do bash -n "$script"; done
       - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
-
-  macos:
-    runs-on: macos-26
-    timeout-minutes: 20
-    env:
-      STEN_MODEL_DIR: ${{ github.workspace }}/.build/test-models
-      WORKER: .build/release/sten
-      ASSET: sten-macos-arm64.tar.gz
-    steps:
-      - uses: actions/checkout@v7
-      - run: swift format lint --strict --recursive Sources Tests Package.swift
-      - run: ./scripts/build.sh
-      - name: Check offline startup
+      - run: cargo fmt --check
+      - name: Prepare shared PCM and fragmented AAC fixtures
         run: |
-          lipo "$WORKER" -verify_arch arm64
-          codesign --verify --strict "$WORKER"
-          "$WORKER" status | grep -Fx '{"installed":false}'
-          if "$WORKER" serve </dev/null; then exit 1; fi
-      - name: Share one download across concurrent installers
-        run: |
-          "$WORKER" install > "$RUNNER_TEMP/first.log" &
-          first=$!
-          "$WORKER" install > "$RUNNER_TEMP/second.log"
-          wait "$first"
-
-          logs=("$RUNNER_TEMP/first.log" "$RUNNER_TEMP/second.log")
-          for log in "${logs[@]}"; do
-            tail -n 1 "$log" | grep -Fx '{"installed":true}'
-          done
-          test "$(grep -l '"progress":' "${logs[@]}" | wc -l)" -eq 1
-      - name: Transcribe English PCM and Spanish AAC with Ribbon
-        run: swift Tests/Integration/Smoke.swift
-      - name: Package the worker without model files
-        run: |
-          COPYFILE_DISABLE=1 tar -czf "$ASSET" -C .build/release sten NOTICES.txt
-          shasum -a 256 "$ASSET" > checksums.txt
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          ./scripts/fixtures.sh
       - uses: actions/upload-artifact@v7
         with:
-          name: macos-arm64
+          name: fixtures
+          path: .build/fixtures
           if-no-files-found: error
-          path: |
-            ${{ env.ASSET }}
-            checksums.txt
+
+  build:
+    name: ${{ matrix.check }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - check: macos
+            runner: macos-26
+            platform: macos-arm64
+          - check: linux
+            runner: ubuntu-24.04
+            platform: linux-x64
+          - check: windows
+            runner: windows-2025
+            platform: windows-x64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      STEN_MODEL_DIR: target/test-models
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: fixtures
+          path: .build/fixtures
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2
+        with:
+          tool: cargo-about@0.9.3
+      - if: runner.os == 'macOS'
+        run: swift format lint --strict --recursive Sources Package.swift
+      - run: bash scripts/build.sh --test
+      - name: Verify and package the worker without model files
+        if: runner.os != 'Windows'
+        run: |
+          target/release/sten transcribe .build/fixtures/spanish.mp4 | grep quiero
+          cd target/release
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            lipo sten -verify_arch arm64
+            codesign --verify --strict sten
+          else
+            ldd sten
+            if ldd sten | grep -E 'not found|onnx'; then exit 1; fi
+          fi
+          COPYFILE_DISABLE=1 tar -czf "../../sten-$PLATFORM.tar.gz" sten NOTICES.txt
+      - name: Package and run the standalone Windows worker
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path target/release/sten.exe,target/release/NOTICES.txt -DestinationPath sten-$env:PLATFORM.zip
+          Expand-Archive sten-$env:PLATFORM.zip -DestinationPath unpacked
+          if ((& ./unpacked/sten.exe transcribe .build/fixtures/spanish.mp4) -notmatch 'quiero') { throw 'Transcription failed' }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sten-${{ matrix.platform }}
+          if-no-files-found: error
+          path: sten-${{ matrix.platform }}.*

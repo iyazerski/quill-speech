@@ -1,3 +1,4 @@
 .build/
 .swiftpm/
+/target/
 .DS_Store

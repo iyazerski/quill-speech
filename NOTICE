@@ -1,7 +1,13 @@
 
-Sten uses FluidAudio v0.18.7 (Apache-2.0), modified to keep the
+On macOS Sten uses FluidAudio v0.18.7 (Apache-2.0), modified to keep the
 configured decoder blank token for extended Parakeet vocabularies.
 https://github.com/FluidInference/FluidAudio
+
+On Windows and Linux Sten uses sherpa-onnx v2.0.4 (Apache-2.0)
+and ONNX Runtime (MIT). https://github.com/k2-fsa/sherpa-onnx
+
+Sten uses unmodified Symphonia crates under MPL-2.0. Source for each
+version listed in NOTICES.txt: https://crates.io/crates/symphonia
 
 No model is included. The optional download is OpenWhispr Ribbon 1 Clean
 by Gizmo Labs Inc. (OpenWhispr), AGPL-3.0, unchanged. Model, source
@@ -10,4 +16,4 @@ Derived from NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0):
 https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
 https://creativecommons.org/licenses/by/4.0/
 OpenWhispr adapted the vocabulary, trained the decoder, joint and encoder,
-applied the Clean adapter, quantized and compiled the model for Core ML.
+applied the Clean adapter and exported Core ML and ONNX models.
