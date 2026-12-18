@@ -60,8 +60,9 @@ of the default (8192).
 swift tests/smoke.swift
 ```
 
-The smoke test sends English and Spanish recordings from FluidAudio’s test
-fixtures to the same worker and checks recovery after invalid audio.
+The smoke test sends invalid audio, English PCM and Spanish AAC to the
+same worker. It uses FluidAudio’s test recordings and checks that both
+transcripts still come back after the error.
 
 ## Releases
 
@@ -73,8 +74,8 @@ example, the first minor release is `v0.1.0`:
 gh workflow run release.yml --ref main -f bump=minor -f publish=true
 ```
 
-CI and releases test offline startup, then install Ribbon in a temporary
-runner directory for English and Spanish transcription tests. Only the
+CI and releases test offline startup, check that two concurrent installs
+share one download, then run the smoke test in an isolated store. Only the
 executable and notices go in the archive. Ship fixes under a new version,
 never by replacing files that hosts have pinned.
 

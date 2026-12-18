@@ -25,6 +25,7 @@ jobs:
     timeout-minutes: 20
     env:
       QUILL_MODEL_DIR: ${{ github.workspace }}/.build/test-models
+      WORKER: .build/release/quill-speech
       ASSET: quill-speech-macos-arm64.tar.gz
     steps:
       - uses: actions/checkout@v7
@@ -32,14 +33,24 @@ jobs:
       - run: ./build.sh
       - name: Check offline startup
         run: |
-          lipo .build/release/quill-speech -verify_arch arm64
-          codesign --verify --strict .build/release/quill-speech
-          .build/release/quill-speech status | grep -Fx '{"installed":false}'
-          if .build/release/quill-speech serve </dev/null; then exit 1; fi
-      - name: Transcribe English and Spanish with Ribbon
+          lipo "$WORKER" -verify_arch arm64
+          codesign --verify --strict "$WORKER"
+          "$WORKER" status | grep -Fx '{"installed":false}'
+          if "$WORKER" serve </dev/null; then exit 1; fi
+      - name: Share one download across concurrent installers
         run: |
-          .build/release/quill-speech install > "$RUNNER_TEMP/install.log"
-          swift tests/smoke.swift
+          "$WORKER" install > "$RUNNER_TEMP/first.log" &
+          first=$!
+          "$WORKER" install > "$RUNNER_TEMP/second.log"
+          wait "$first"
+
+          logs=("$RUNNER_TEMP/first.log" "$RUNNER_TEMP/second.log")
+          for log in "${logs[@]}"; do
+            tail -n 1 "$log" | grep -Fx '{"installed":true}'
+          done
+          test "$(grep -l '"progress":' "${logs[@]}" | wc -l)" -eq 1
+      - name: Transcribe English PCM and Spanish AAC with Ribbon
+        run: swift tests/smoke.swift
       - name: Package the worker without model files
         run: |
           COPYFILE_DISABLE=1 tar -czf "$ASSET" -C .build/release quill-speech NOTICES.txt
