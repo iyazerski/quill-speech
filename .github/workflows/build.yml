@@ -32,7 +32,7 @@ jobs:
       - run: ./build.sh
       - name: Check offline startup
         run: |
-          lipo -verify_arch arm64 .build/release/quill-speech
+          lipo .build/release/quill-speech -verify_arch arm64
           codesign --verify --strict .build/release/quill-speech
           .build/release/quill-speech status | grep -Fx '{"installed":false}'
           if .build/release/quill-speech serve </dev/null; then exit 1; fi
