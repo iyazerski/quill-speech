@@ -17,7 +17,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
-      - run: bash -n build.sh
+      - run: for script in scripts/*.sh; do bash -n "$script"; done
       - run: docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.12 -color
 
   macos:
@@ -29,8 +29,8 @@ jobs:
       ASSET: quill-speech-macos-arm64.tar.gz
     steps:
       - uses: actions/checkout@v7
-      - run: swift format lint --strict --recursive Sources tests Package.swift
-      - run: ./build.sh
+      - run: swift format lint --strict --recursive Sources Tests Package.swift
+      - run: ./scripts/build.sh
       - name: Check offline startup
         run: |
           lipo "$WORKER" -verify_arch arm64
@@ -50,7 +50,7 @@ jobs:
           done
           test "$(grep -l '"progress":' "${logs[@]}" | wc -l)" -eq 1
       - name: Transcribe English PCM and Spanish AAC with Ribbon
-        run: swift tests/smoke.swift
+        run: swift Tests/Integration/Smoke.swift
       - name: Package the worker without model files
         run: |
           COPYFILE_DISABLE=1 tar -czf "$ASSET" -C .build/release quill-speech NOTICES.txt

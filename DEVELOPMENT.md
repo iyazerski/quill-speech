@@ -48,16 +48,22 @@ all vocabulary terms. Use an empty list for general dictation.
 
 ## Build and test
 
-Use Swift 6.2 or newer. `build.sh` checks out a pinned revision of
-[FluidAudio](https://github.com/FluidInference/FluidAudio) in `.build` and
-patches its Parakeet decoder to keep Ribbon’s blank token ID (8198) instead
-of the default (8192).
+Use Swift 6.2 or newer. The `QuillSpeech` target in `Sources/QuillSpeech`
+builds the `quill-speech` executable. `CLI.swift` handles commands and file
+transcription. `Worker.swift` handles the pipe protocol, `Audio.swift` decodes
+recordings and `ModelStore.swift` manages the shared model.
+
+The build runs `./scripts/bootstrap.sh` automatically. Run it separately
+before opening a fresh checkout in Xcode or using SwiftPM directly.
+It checks out a pinned revision of [FluidAudio](https://github.com/FluidInference/FluidAudio)
+in `.build/FluidAudio` and applies `patches/fluidaudio-ribbon.patch` to keep
+Ribbon’s blank token ID (8198) instead of the default (8192).
 
 ```sh
-./build.sh
+./scripts/build.sh
 .build/release/quill-speech status
 .build/release/quill-speech install
-swift tests/smoke.swift
+swift Tests/Integration/Smoke.swift
 ```
 
 The smoke test sends invalid audio, English PCM and Spanish AAC to the

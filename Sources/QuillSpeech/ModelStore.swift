@@ -2,17 +2,13 @@ import CryptoKit
 import Darwin
 import Foundation
 
-struct Failure: LocalizedError {
-  let errorDescription: String?
-  init(_ reason: String) { errorDescription = reason }
-}
+enum ModelStore {
+  private static let revision = "54e728bc1eaa755c71c825240fd751088f534d08"
+  private static let folder = "openwhispr-ribbon-1-clean-coreml"
+  private static let digest = "314ec54016f7e34c4ee6e9360b03312b1deb10dbd45a680384e0e22d24a07408"
+  fileprivate static let archiveBytes: Int64 = 555_989_755
 
-enum Model {
-  static let revision = "54e728bc1eaa755c71c825240fd751088f534d08"
-  static let folder = "openwhispr-ribbon-1-clean-coreml"
-  static let digest = "314ec54016f7e34c4ee6e9360b03312b1deb10dbd45a680384e0e22d24a07408"
-  static let bytes = 555_989_755
-  static let root: URL = {
+  private static let root: URL = {
     if let path = ProcessInfo.processInfo.environment["QUILL_MODEL_DIR"] {
       return URL(filePath: path, directoryHint: .isDirectory)
     }
@@ -20,7 +16,7 @@ enum Model {
   }()
   static let directory = root.appending(path: "\(folder)-\(revision)")
 
-  struct Manifest: Decodable {
+  private struct Manifest: Decodable {
     struct Entry: Decodable {
       let path: String
       let size: Int
@@ -121,12 +117,12 @@ private final class Download: NSObject, URLSessionDownloadDelegate {
     didWriteData count: Int64, totalBytesWritten total: Int64,
     totalBytesExpectedToWrite expected: Int64
   ) {
-    if total > Model.bytes {
+    if total > ModelStore.archiveBytes {
       downloadTask.cancel()
       return
     }
-    let percent = total * 100 / Int64(Model.bytes)
-    if percent != (total - count) * 100 / Int64(Model.bytes) {
+    let percent = total * 100 / ModelStore.archiveBytes
+    if percent != (total - count) * 100 / ModelStore.archiveBytes {
       print("{\"progress\":\(percent)}")
       fflush(nil)
     }
