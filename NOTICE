@@ -1,0 +1,13 @@
+
+Quill Speech uses FluidAudio v0.18.7 (Apache-2.0), modified to keep the
+configured decoder blank token for extended Parakeet vocabularies.
+https://github.com/FluidInference/FluidAudio
+
+No model is included. The optional download is OpenWhispr Ribbon 1 Clean
+by Gizmo Labs Inc. (OpenWhispr), AGPL-3.0, unchanged. Model, source
+checkpoint, build details and license: https://huggingface.co/OpenWhispr/ribbon-1
+Derived from NVIDIA Parakeet TDT 0.6B v3 (CC BY 4.0):
+https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+https://creativecommons.org/licenses/by/4.0/
+OpenWhispr adapted the vocabulary, trained the decoder, joint and encoder,
+applied the Clean adapter, quantized and compiled the model for Core ML.
