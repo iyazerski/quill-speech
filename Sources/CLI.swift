@@ -10,15 +10,15 @@ struct CLI {
       switch args.first {
       case "install":
         try await Model.install()
-        guard Model.installed else { throw Failure("Incomplete model installation") }
-        fallthrough
+        print(#"{"installed":true}"#)
       case "status":
-        print(Model.installed ? #"{"installed":true}"# : #"{"installed":false}"#)
+        print("{\"installed\":\(Model.isInstalled())}")
       case "serve", "transcribe":
-        guard Model.installed else { throw Failure("Run quill-speech install first") }
+        guard Model.isInstalled() else { throw Failure("Run quill-speech install first") }
         let models = try AsrModels.loadLocal(from: Model.directory)
-        guard models.vocabulary.count == 8198 else { throw Failure("Unexpected Ribbon vocabulary") }
-        let asr = AsrManager(config: ASRConfig(tdtConfig: TdtConfig(blankId: 8198)))
+        let blankID = models.vocabulary.count
+        guard blankID == 8198 else { throw Failure("Unexpected Ribbon vocabulary") }
+        let asr = AsrManager(config: ASRConfig(tdtConfig: TdtConfig(blankId: blankID)))
         try await asr.loadModels(models)
         if args.first == "serve" {
           try await serve(asr)
@@ -74,9 +74,9 @@ struct CLI {
 
 extension FileHandle {
   fileprivate func exactly(_ count: Int) throws -> Data {
-    var result = Data()
+    var result = Data(capacity: count)
     while result.count < count {
-      guard let part = try read(upToCount: count - result.count) else {
+      guard let part = try read(upToCount: min(64 * 1024, count - result.count)) else {
         throw Failure("Truncated input")
       }
       result.append(part)

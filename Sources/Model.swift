@@ -28,9 +28,8 @@ enum Model {
     let files: [Entry]
   }
 
-  // Only a verified tree is renamed into place. Detect missing or truncated files
-  // without hashing 635 MB on every cold start.
-  static var installed: Bool {
+  // Detect missing or truncated files without hashing 635 MB on every cold start.
+  static func isInstalled(at directory: URL = directory) -> Bool {
     let marker = directory.appending(path: ".sha256")
     guard (try? String(contentsOf: marker, encoding: .utf8)) == digest,
       let data = try? Data(contentsOf: directory.appending(path: "manifest.json")),
@@ -52,7 +51,7 @@ enum Model {
     guard flock(lock, LOCK_EX) == 0 else { throw Failure("Cannot lock the shared model store") }
     let stage = root.appending(path: ".install")
     if files.fileExists(atPath: stage.path) { try files.removeItem(at: stage) }
-    if installed { return }
+    if isInstalled() { return }
     try files.createDirectory(at: stage, withIntermediateDirectories: false)
     defer { try? files.removeItem(at: stage) }
 
@@ -81,6 +80,8 @@ enum Model {
     guard unpack.terminationStatus == 0 else { throw Failure("Could not unpack Ribbon") }
     let ready = stage.appending(path: folder)
     try digest.write(to: ready.appending(path: ".sha256"), atomically: true, encoding: .utf8)
+    guard isInstalled(at: ready) else { throw Failure("Incomplete model installation") }
+
     if files.fileExists(atPath: directory.path) { try files.removeItem(at: directory) }
     try files.moveItem(at: ready, to: directory)
   }

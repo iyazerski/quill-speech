@@ -2,9 +2,13 @@
 import FluidAudio
 import Foundation
 
+private let maxSeconds = 5 * 60
+private let outputRate = 16_000
+
 func decode(_ audio: Data, rate: Int?) async throws -> [Float] {
   if let rate {
-    guard (8000...192000).contains(rate), audio.count.isMultiple(of: 2), audio.count <= 600 * rate
+    guard (8_000...192_000).contains(rate), audio.count.isMultiple(of: 2),
+      audio.count / 2 <= maxSeconds * rate
     else {
       throw Failure("Expected at most five minutes of mono signed 16-bit PCM")
     }
@@ -57,28 +61,24 @@ private final class MPEG4: NSObject, AVAssetResourceLoaderDelegate, Sendable {
       track: track,
       outputSettings: [
         AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 32,
-        AVLinearPCMIsFloatKey: true, AVNumberOfChannelsKey: 1, AVSampleRateKey: 16000,
+        AVLinearPCMIsFloatKey: true, AVNumberOfChannelsKey: 1, AVSampleRateKey: outputRate,
       ])
+    output.alwaysCopiesSampleData = false
     reader.add(output)
     guard reader.startReading() else { throw Failure("Cannot read recording") }
     defer { reader.cancelReading() }
     var result = [Float]()
     while let sample = output.copyNextSampleBuffer() {
       guard let block = sample.dataBuffer else { throw Failure("Missing audio data") }
-      let old = result.count
       let count = block.dataLength
-      guard count > 0, count.isMultiple(of: 4), old + count / 4 <= 16_000 * 300 else {
+      guard count > 0, count.isMultiple(of: MemoryLayout<Float>.stride) else {
+        throw Failure("Could not decode recording")
+      }
+      guard result.count + count / MemoryLayout<Float>.stride <= outputRate * maxSeconds else {
         throw Failure("Recording exceeds five minutes")
       }
-      result.append(contentsOf: repeatElement(0, count: count / 4))
-      try result.withUnsafeMutableBytes { bytes in
-        guard
-          CMBlockBufferCopyDataBytes(
-            block, atOffset: 0, dataLength: count,
-            destination: bytes.baseAddress!.advanced(by: old * 4)) == noErr
-        else {
-          throw Failure("Could not decode recording")
-        }
+      try block.withContiguousStorage { bytes in
+        result.append(contentsOf: bytes.bindMemory(to: Float.self))
       }
     }
     guard reader.status == .completed, !result.isEmpty else {
