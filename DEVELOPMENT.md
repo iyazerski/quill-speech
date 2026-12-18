@@ -1,18 +1,18 @@
-# Quill Speech developer guide
+# Sten developer guide
 
-## Embed Quill in your app
+## Embed Sten in your app
 
-Download a [release](https://github.com/iyazerski/quill-speech/releases)
+Download a [release](https://github.com/iyazerski/sten/releases)
 and verify its GitHub build attestation before pinning the version and
 SHA-256 in your app:
 
 ```sh
-gh release download v0.1.0 -R iyazerski/quill-speech -p quill-speech-macos-arm64.tar.gz -p checksums.txt
-gh attestation verify quill-speech-macos-arm64.tar.gz --repo iyazerski/quill-speech --source-ref refs/heads/main
+gh release download -R iyazerski/sten -p sten-macos-arm64.tar.gz -p checksums.txt
+gh attestation verify sten-macos-arm64.tar.gz --repo iyazerski/sten --source-ref refs/heads/main
 shasum -a 256 -c checksums.txt
 ```
 
-Bundle `quill-speech` and `NOTICES.txt`. Sign the nested binary with your
+Bundle `sten` and `NOTICES.txt`. Sign the nested binary with your
 app's identity before signing the app. Each host launches its own child
 with `serve`, pipes stdin/stdout, and keeps stderr separate. Hosts own
 capture, consent, vocabulary selection and the idle timeout. Start the
@@ -25,9 +25,9 @@ Only `install` downloads weights. Ask the user first. It emits JSON lines
 like `{"progress":25}` and finally `{"installed":true}`. The download is
 about 556 MB, the installed files about 635 MB. The archive is verified
 against a pinned SHA-256 before extraction. Concurrent installers share a
-lock. Versions live separately under `~/Library/Application Support/Quill Speech/models`.
-Set `QUILL_MODEL_DIR` to isolate a test. Disabling a host should stop its
-worker, not delete the shared files.
+lock. Versions live separately under `~/Library/Application Support/Sten/models`.
+Set `STEN_MODEL_DIR` to reuse an existing model directory or isolate a test.
+Disabling a host should stop its worker, not delete the shared files.
 
 ## Worker protocol
 
@@ -48,8 +48,8 @@ all vocabulary terms. Use an empty list for general dictation.
 
 ## Build and test
 
-Use Swift 6.2 or newer. The `QuillSpeech` target in `Sources/QuillSpeech`
-builds the `quill-speech` executable. `CLI.swift` handles commands and file
+Use Swift 6.2 or newer. The `Sten` target in `Sources/Sten`
+builds the `sten` executable. `CLI.swift` handles commands and file
 transcription. `Worker.swift` handles the pipe protocol, `Audio.swift` decodes
 recordings and `ModelStore.swift` manages the shared model.
 
@@ -61,8 +61,8 @@ Ribbon’s blank token ID (8198) instead of the default (8192).
 
 ```sh
 ./scripts/build.sh
-.build/release/quill-speech status
-.build/release/quill-speech install
+.build/release/sten status
+.build/release/sten install
 swift Tests/Integration/Smoke.swift
 ```
 
@@ -73,8 +73,8 @@ transcripts still come back after the error.
 ## Releases
 
 Run **Release** from GitHub Actions. By default it builds and tests a dry
-run. Choose a version bump and enable `publish` on `main` to ship. For
-example, the first minor release is `v0.1.0`:
+run. Choose a version bump and enable `publish` on `main` to ship.
+For example, to publish a minor release:
 
 ```sh
 gh workflow run release.yml --ref main -f bump=minor -f publish=true
@@ -87,7 +87,7 @@ never by replacing files that hosts have pinned.
 
 ## Licenses
 
-Quill Speech code: MIT. FluidAudio: Apache-2.0. No weights are bundled.
+Sten code: MIT. FluidAudio: Apache-2.0. No weights are bundled.
 The separately downloaded Ribbon model is licensed under
 [AGPL-3.0](https://huggingface.co/OpenWhispr/ribbon-1/blob/main/LICENSE).
 See [NOTICE](NOTICE) and the model publisher's terms before distribution.

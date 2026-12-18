@@ -46,12 +46,12 @@ private final class MPEG4: NSObject, AVAssetResourceLoaderDelegate, Sendable {
   }
 
   func samples() async throws -> [Float] {
-    let url = URL(string: "quill://memory/recording.mp4")!
+    let url = URL(string: "sten://memory/recording.mp4")!
     let asset = AVURLAsset(
       url: url,
       options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue]
     )
-    asset.resourceLoader.setDelegate(self, queue: DispatchQueue(label: "quill.mp4"))
+    asset.resourceLoader.setDelegate(self, queue: DispatchQueue(label: "sten.mp4"))
     defer { asset.resourceLoader.setDelegate(nil, queue: nil) }
     guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
       throw Failure("No recorded audio")

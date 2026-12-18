@@ -1,5 +1,5 @@
 
-Quill Speech uses FluidAudio v0.18.7 (Apache-2.0), modified to keep the
+Sten uses FluidAudio v0.18.7 (Apache-2.0), modified to keep the
 configured decoder blank token for extended Parakeet vocabularies.
 https://github.com/FluidInference/FluidAudio
 

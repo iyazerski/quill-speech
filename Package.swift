@@ -2,13 +2,13 @@
 import PackageDescription
 
 let package = Package(
-  name: "quill-speech",
+  name: "sten",
   platforms: [.macOS(.v14)],
-  products: [.executable(name: "quill-speech", targets: ["QuillSpeech"])],
+  products: [.executable(name: "sten", targets: ["Sten"])],
   dependencies: [.package(path: ".build/FluidAudio", traits: [])],
   targets: [
     .executableTarget(
-      name: "QuillSpeech",
+      name: "Sten",
       dependencies: [.product(name: "FluidAudio", package: "FluidAudio")]
     )
   ]

@@ -24,9 +24,9 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 20
     env:
-      QUILL_MODEL_DIR: ${{ github.workspace }}/.build/test-models
-      WORKER: .build/release/quill-speech
-      ASSET: quill-speech-macos-arm64.tar.gz
+      STEN_MODEL_DIR: ${{ github.workspace }}/.build/test-models
+      WORKER: .build/release/sten
+      ASSET: sten-macos-arm64.tar.gz
     steps:
       - uses: actions/checkout@v7
       - run: swift format lint --strict --recursive Sources Tests Package.swift
@@ -53,7 +53,7 @@ jobs:
         run: swift Tests/Integration/Smoke.swift
       - name: Package the worker without model files
         run: |
-          COPYFILE_DISABLE=1 tar -czf "$ASSET" -C .build/release quill-speech NOTICES.txt
+          COPYFILE_DISABLE=1 tar -czf "$ASSET" -C .build/release sten NOTICES.txt
           shasum -a 256 "$ASSET" > checksums.txt
       - uses: actions/upload-artifact@v7
         with:

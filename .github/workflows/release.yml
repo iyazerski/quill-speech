@@ -52,7 +52,7 @@ jobs:
             *) exit 1 ;;
           esac
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "Quill Speech $tag"
+          echo "Sten $tag"
 
   build:
     needs: version
@@ -82,5 +82,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
-          gh release create "$TAG" quill-speech-macos-arm64.tar.gz checksums.txt \
-            --target "$GITHUB_SHA" --title "Quill Speech $TAG" --generate-notes --latest
+          gh release create "$TAG" sten-macos-arm64.tar.gz checksums.txt \
+            --target "$GITHUB_SHA" --title "Sten $TAG" --generate-notes --latest
