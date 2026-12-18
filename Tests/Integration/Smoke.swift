@@ -1,7 +1,7 @@
 import AVFoundation
 import Foundation
 
-let binary = URL(filePath: ".build/release/quill-speech")
+let binary = URL(filePath: ".build/release/sten")
 let fixtures = URL(
   filePath: ".build/FluidAudio/Tests/FluidAudioTests/ASR/Parakeet/SlidingWindow/Fixtures")
 let child = Process()

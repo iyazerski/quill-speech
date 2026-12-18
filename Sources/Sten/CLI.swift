@@ -19,7 +19,7 @@ struct CLI {
       case "status":
         print("{\"installed\":\(ModelStore.isInstalled())}")
       case "serve", "transcribe":
-        guard ModelStore.isInstalled() else { throw Failure("Run quill-speech install first") }
+        guard ModelStore.isInstalled() else { throw Failure("Run sten install first") }
         let models = try AsrModels.loadLocal(from: ModelStore.directory)
         let blankID = models.vocabulary.count
         guard blankID == 8198 else { throw Failure("Unexpected Ribbon vocabulary") }
@@ -35,10 +35,10 @@ struct CLI {
           print(result.text)
         }
       default:
-        throw Failure("Usage: quill-speech install | status | serve | transcribe FILE [TERM ...]")
+        throw Failure("Usage: sten install | status | serve | transcribe FILE [TERM ...]")
       }
     } catch {
-      FileHandle.standardError.write(Data("quill-speech: \(error.localizedDescription)\n".utf8))
+      FileHandle.standardError.write(Data("sten: \(error.localizedDescription)\n".utf8))
       exit(1)
     }
   }

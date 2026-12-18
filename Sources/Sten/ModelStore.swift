@@ -9,10 +9,10 @@ enum ModelStore {
   fileprivate static let archiveBytes: Int64 = 555_989_755
 
   private static let root: URL = {
-    if let path = ProcessInfo.processInfo.environment["QUILL_MODEL_DIR"] {
+    if let path = ProcessInfo.processInfo.environment["STEN_MODEL_DIR"] {
       return URL(filePath: path, directoryHint: .isDirectory)
     }
-    return URL.applicationSupportDirectory.appending(path: "Quill Speech/models")
+    return URL.applicationSupportDirectory.appending(path: "Sten/models")
   }()
   static let directory = root.appending(path: "\(folder)-\(revision)")
 
