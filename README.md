@@ -29,7 +29,32 @@ Set `QUILL_MODEL_DIR` to isolate a test. Disabling a host should stop its
 worker, not delete the shared files. Run `swift tests/smoke.swift` after
 installing to exercise the CLI and worker with the pinned test fixtures.
 
+## Releases
+
+Run **Release** from GitHub Actions. By default it builds and tests a dry
+run. Choose a version bump and enable `publish` on `main` to ship. For
+example, the first minor release is `v0.1.0`:
+
+```sh
+gh workflow run release.yml --ref main -f bump=minor -f publish=true
+```
+
+CI and releases test offline startup, then install Ribbon in a temporary
+runner directory for English and Spanish transcription tests. Only the
+executable and notices go in the archive. Ship fixes under a new version,
+never by replacing files that hosts have pinned.
+
 ## Embed
+
+Download a [release](https://github.com/iyazerski/quill-speech/releases)
+and verify its GitHub build attestation before pinning the version and
+SHA-256 in your app:
+
+```sh
+gh release download v0.1.0 -R iyazerski/quill-speech -p quill-speech-macos-arm64.tar.gz -p checksums.txt
+gh attestation verify quill-speech-macos-arm64.tar.gz --repo iyazerski/quill-speech --source-ref refs/heads/main
+shasum -a 256 -c checksums.txt
+```
 
 Bundle `quill-speech` and `NOTICES.txt`. Sign the nested binary with your
 app's identity before signing the app. Each host launches its own child

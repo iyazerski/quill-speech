@@ -1,0 +1,86 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the release (main only)
+        type: boolean
+        default: false
+      bump:
+        description: Version bump
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ (github.ref == 'refs/heads/main' && inputs.publish) && 'release' || format('release-check-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' || !inputs.publish }}
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+    steps:
+      - name: Pick the next version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BUMP: ${{ inputs.bump }}
+        run: |
+          releases=$(gh api --paginate --slurp "repos/$GH_REPO/releases?per_page=100" | jq 'add')
+          existing=$(jq -r --arg sha "$GITHUB_SHA" '.[] | select(.target_commitish == $sha) | .tag_name' <<< "$releases")
+          if [ -n "$existing" ]; then
+            echo "Commit already released as $existing. Refusing to replace pinned assets." >&2
+            exit 1
+          fi
+          latest=$(jq -r '[.[].tag_name | select(test("^v[0-9]+\\.[0-9]+\\.[0-9]+$")) | ltrimstr("v") | split(".") | map(tonumber)] | max // [0,0,0] | join(".")' <<< "$releases")
+          IFS=. read -r maj min pat <<< "$latest"
+          case "$BUMP" in
+            major) tag="v$((maj + 1)).0.0" ;;
+            minor) tag="v$maj.$((min + 1)).0" ;;
+            patch) tag="v$maj.$min.$((pat + 1))" ;;
+            *) exit 1 ;;
+          esac
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Quill Speech $tag"
+
+  build:
+    needs: version
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    if: github.ref == 'refs/heads/main' && inputs.publish
+    needs: [version, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-arm64
+      - run: sha256sum --check checksums.txt
+      - uses: actions/attest@v4
+        with:
+          subject-checksums: checksums.txt
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" quill-speech-macos-arm64.tar.gz checksums.txt \
+            --target "$GITHUB_SHA" --title "Quill Speech $TAG" --generate-notes --latest
