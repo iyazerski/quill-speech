@@ -4,16 +4,16 @@
 
 Download a [release](https://github.com/iyazerski/sten/releases)
 and verify its GitHub build attestation before pinning the version and
-SHA-256 in your app:
+SHA-256 in your app. For example, on a Mac:
 
 ```sh
 gh release download -R iyazerski/sten -p sten-macos-arm64.tar.gz -p checksums.txt
 gh attestation verify sten-macos-arm64.tar.gz --repo iyazerski/sten --source-ref refs/heads/main
-shasum -a 256 -c checksums.txt
+grep '  sten-macos-arm64.tar.gz$' checksums.txt | shasum -a 256 -c -
 ```
 
-Bundle `sten` and `NOTICES.txt`. Sign the nested binary with your
-app's identity before signing the app. Each host launches its own child
+Bundle `sten` (`sten.exe` on Windows) and `NOTICES.txt`. On macOS sign the
+nested binary with your app's identity before signing the app. Each host launches its own child
 with `serve`, pipes stdin/stdout, and keeps stderr separate. Hosts own
 capture, consent, vocabulary selection and the idle timeout. Start the
 worker while recording. Close stdin to exit, or terminate to cancel in-flight
@@ -23,9 +23,15 @@ inference. No recording is written to disk by the worker.
 
 Only `install` downloads weights. Ask the user first. It emits JSON lines
 like `{"progress":25}` and finally `{"installed":true}`. The download is
-about 556 MB, the installed files about 635 MB. The archive is verified
-against a pinned SHA-256 before extraction. Concurrent installers share a
-lock. Versions live separately under `~/Library/Application Support/Sten/models`.
+about 556 MB for Core ML on macOS or 508 MB for the hybrid INT8 ONNX
+model on Windows and Linux. Each archive is verified against a pinned SHA-256
+before extraction. Concurrent installers share a lock. Versions live separately:
+
+- macOS: `~/Library/Application Support/Sten/models`. Sten reuses an existing
+  Quill Speech installation of the same revision if the new copy is absent.
+- Windows: `%LOCALAPPDATA%\Sten\models`
+- Linux: `$XDG_DATA_HOME/sten/models` (default `~/.local/share/sten/models`)
+
 Set `STEN_MODEL_DIR` to reuse an existing model directory or isolate a test.
 Disabling a host should stop its worker, not delete the shared files.
 
@@ -48,27 +54,33 @@ all vocabulary terms. Use an empty list for general dictation.
 
 ## Build and test
 
-Use Swift 6.2 or newer. The `Sten` target in `Sources/Sten`
-builds the `sten` executable. `CLI.swift` handles commands and file
-transcription. `Worker.swift` handles the pipe protocol, `Audio.swift` decodes
-recordings and `ModelStore.swift` manages the shared model.
-
-The build runs `./scripts/bootstrap.sh` automatically. Run it separately
-before opening a fresh checkout in Xcode or using SwiftPM directly.
-It checks out a pinned revision of [FluidAudio](https://github.com/FluidInference/FluidAudio)
-in `.build/FluidAudio` and applies `patches/fluidaudio-ribbon.patch` to keep
-Ribbon’s blank token ID (8198) instead of the default (8192).
+Use stable Rust, Bash and cargo-about 0.9.3. Build on the target OS. On
+Windows use Git Bash with the x64 MSVC toolchain and C++ build tools.
+On macOS install Swift 6.2 or newer. FFmpeg is only used to generate test inputs.
 
 ```sh
 ./scripts/build.sh
-.build/release/sten status
-.build/release/sten install
-swift Tests/Integration/Smoke.swift
+target/release/sten status
+cargo test --locked
+# Full integration test (downloads Ribbon if missing):
+./scripts/fixtures.sh
+STEN_MODEL_DIR=target/test-models ./scripts/build.sh --test
 ```
 
-The smoke test sends invalid audio, English PCM and Spanish AAC to the
-same worker. It uses FluidAudio’s test recordings and checks that both
-transcripts still come back after the error.
+Rust owns the commands, pipes, audio decoding, resampling and model store.
+The Mac build links a static Swift adapter to [FluidAudio](https://github.com/FluidInference/FluidAudio).
+Cargo runs `scripts/bootstrap.sh` to pin and patch the decoder for Ribbon's
+blank token (8198 instead of 8192). Windows and Linux link the static
+sherpa-onnx CPU libraries. Use `scripts/build.sh` to verify the native archive
+before linking and generate the license notices. No model ships in the binary.
+
+The smoke test sends invalid audio, 48 kHz English PCM with a vocabulary
+hint and fragmented Spanish AAC to a single worker. The fixtures come from
+FluidAudio. Use a fresh model directory to exercise concurrent installation.
+
+CPU inference uses more memory and can take longer than Core ML. Budget for
+each running worker separately and test your host's timeout with long clips.
+The two backends can differ in punctuation, word choice and hint strength.
 
 ## Releases
 
@@ -87,7 +99,8 @@ never by replacing files that hosts have pinned.
 
 ## Licenses
 
-Sten code: MIT. FluidAudio: Apache-2.0. No weights are bundled.
+Sten code: MIT. FluidAudio and sherpa-onnx: Apache-2.0. ONNX Runtime: MIT.
+No weights are bundled.
 The separately downloaded Ribbon model is licensed under
 [AGPL-3.0](https://huggingface.co/OpenWhispr/ribbon-1/blob/main/LICENSE).
 See [NOTICE](NOTICE) and the model publisher's terms before distribution.

@@ -71,8 +71,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: macos-arm64
-      - run: sha256sum --check checksums.txt
+          pattern: sten-*
+          merge-multiple: true
+      - run: sha256sum sten-macos-arm64.tar.gz sten-linux-x64.tar.gz sten-windows-x64.zip > checksums.txt
       - uses: actions/attest@v4
         with:
           subject-checksums: checksums.txt
@@ -82,5 +83,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.version.outputs.tag }}
         run: |
-          gh release create "$TAG" sten-macos-arm64.tar.gz checksums.txt \
+          gh release create "$TAG" sten-macos-arm64.tar.gz sten-linux-x64.tar.gz sten-windows-x64.zip checksums.txt \
             --target "$GITHUB_SHA" --title "Sten $TAG" --generate-notes --latest
